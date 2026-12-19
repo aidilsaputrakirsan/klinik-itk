@@ -32,6 +32,7 @@ interface Props {
     filters: {
         search?: string;
         tipe_pasien?: string;
+        sort?: string;
     };
 }
 
@@ -41,11 +42,13 @@ const toast = useToast();
 const page = usePage();
 const search = ref(props.filters.search || '');
 const tipePasien = ref(props.filters.tipe_pasien || null);
+const sortBy = ref(props.filters.sort || 'terbaru');
 
 watch(() => props.filters, (newFilters) => {
     if (newFilters) {
         search.value = newFilters.search || '';
         tipePasien.value = newFilters.tipe_pasien || null;
+        sortBy.value = newFilters.sort || 'terbaru';
     }
 }, { deep: true });
 
@@ -55,6 +58,15 @@ const filterOptions = [
     { label: 'Dosen', value: 'dosen' },
     { label: 'Tendik', value: 'tendik' },
     { label: 'Umum', value: 'umum' },
+];
+
+const sortOptions = [
+    { label: 'Terbaru Terdaftar', value: 'terbaru' },
+    { label: 'Terlama Terdaftar', value: 'terlama' },
+    { label: 'Nama: A-Z', value: 'nama_asc' },
+    { label: 'Nama: Z-A', value: 'nama_desc' },
+    { label: 'No. RM: Terbaru', value: 'rm_desc' },
+    { label: 'No. RM: Terlama', value: 'rm_asc' },
 ];
 
 const canEditPasien = computed(() => {
@@ -67,6 +79,7 @@ const doSearch = () => {
     const params: Record<string, any> = {};
     if (search.value) params.search = search.value;
     if (tipePasien.value) params.tipe_pasien = tipePasien.value;
+    if (sortBy.value && sortBy.value !== 'terbaru') params.sort = sortBy.value;
     
     router.get(route('pasien.index'), params, { preserveState: true });
 };
@@ -75,6 +88,7 @@ const changePage = (newPage: number) => {
     const params: Record<string, any> = { page: newPage };
     if (search.value) params.search = search.value;
     if (tipePasien.value) params.tipe_pasien = tipePasien.value;
+    if (sortBy.value && sortBy.value !== 'terbaru') params.sort = sortBy.value;
     
     router.get(route('pasien.index'), params, { preserveState: true });
 };
@@ -212,8 +226,8 @@ const submitKunjungan = () => {
                             </Link>
                         </div>
 
-                        <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-xl shadow-sm space-y-3">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-3xl shadow-sm space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <!-- Field: Search -->
                                 <div class="flex flex-col gap-1.5">
                                     <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Cari Pasien</span>
@@ -243,6 +257,30 @@ const submitKunjungan = () => {
                                             optionLabel="label" 
                                             optionValue="value" 
                                             placeholder="Semua Tipe" 
+                                            class="!border-0 !text-xs !py-0 focus:!ring-0 flex-1"
+                                            :pt="{
+                                                root: { class: '!border-0 !shadow-none' },
+                                                label: { class: '!text-xs !py-2 !pl-0' },
+                                                dropdownIcon: { class: '!w-3 !h-3 text-emerald-500' }
+                                            }"
+                                            @change="doSearch"
+                                        />
+                                    </InputGroup>
+                                </div>
+
+                                <!-- Field: Sort -->
+                                <div class="flex flex-col gap-1.5">
+                                    <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Urutkan Data</span>
+                                    <InputGroup class="!shadow-sm !rounded-xl overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-emerald-500/20 transition-all">
+                                        <InputGroupAddon class="!bg-white !border-0 !px-3">
+                                            <i class="pi pi-sort-alt text-emerald-500 text-[10px]"></i>
+                                        </InputGroupAddon>
+                                        <Select 
+                                            v-model="sortBy" 
+                                            :options="sortOptions" 
+                                            optionLabel="label" 
+                                            optionValue="value" 
+                                            placeholder="Urutkan" 
                                             class="!border-0 !text-xs !py-0 focus:!ring-0 flex-1"
                                             :pt="{
                                                 root: { class: '!border-0 !shadow-none' },

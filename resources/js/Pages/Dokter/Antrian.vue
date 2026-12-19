@@ -109,14 +109,50 @@ const filterJenisLayanan = ref(props.filters?.jenis_layanan === 'semua' ? '' : (
 const filterTipePasien = ref(props.filters?.tipe_pasien === 'semua' ? '' : (props.filters?.tipe_pasien || ''));
 
 const sortOptions = [
-    { label: 'Waktu: Terbaru', value: { field: 'updated_at', order: -1 } },
-    { label: 'Waktu: Terlama', value: { field: 'updated_at', order: 1 } },
-    { label: 'Pasien: A-Z', value: { field: 'pasien.nama', order: 1 } },
-    { label: 'Pasien: Z-A', value: { field: 'pasien.nama', order: -1 } },
-    { label: 'No. Kunjungan', value: { field: 'nomor_kunjungan', order: 1 } },
+    { label: 'Waktu: Terbaru', value: 'waktu_desc' },
+    { label: 'Waktu: Terlama', value: 'waktu_asc' },
+    { label: 'Jadwal: Terbaru', value: 'jadwal_desc' },
+    { label: 'Jadwal: Terlama', value: 'jadwal_asc' },
+    { label: 'Pasien: A-Z', value: 'nama_asc' },
+    { label: 'Pasien: Z-A', value: 'nama_desc' },
+    { label: 'No. Kunjungan: A-Z', value: 'kunjungan_asc' },
+    { label: 'No. Kunjungan: Z-A', value: 'kunjungan_desc' },
 ];
-const selectedSort = ref(sortOptions[0].value);
-const selectedSortSuratSehat = ref(sortOptions[0].value);
+const selectedSort = ref('waktu_desc');
+const selectedSortTerlewat = ref('jadwal_desc');
+const selectedSortSelesai = ref('waktu_desc');
+const selectedSortSuratSehat = ref('waktu_desc');
+const selectedSortSelesaiSuratSehat = ref('waktu_desc');
+
+const sortDokterItems = <T extends { created_at?: string; updated_at?: string; tanggal_kunjungan?: string; nomor_kunjungan?: string; pasien?: { nama?: string } }>(
+    items: T[] | undefined,
+    sortKey: string
+): T[] => {
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        switch (sortKey) {
+            case 'waktu_asc':
+                return new Date(a.updated_at || a.created_at || 0).getTime() - new Date(b.updated_at || b.created_at || 0).getTime();
+            case 'waktu_desc':
+                return new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime();
+            case 'jadwal_asc':
+                return new Date(a.tanggal_kunjungan || a.created_at || 0).getTime() - new Date(b.tanggal_kunjungan || b.created_at || 0).getTime();
+            case 'jadwal_desc':
+                return new Date(b.tanggal_kunjungan || b.created_at || 0).getTime() - new Date(a.tanggal_kunjungan || a.created_at || 0).getTime();
+            case 'nama_asc':
+                return (a.pasien?.nama || '').localeCompare(b.pasien?.nama || '', 'id');
+            case 'nama_desc':
+                return (b.pasien?.nama || '').localeCompare(a.pasien?.nama || '', 'id');
+            case 'kunjungan_asc':
+                return (a.nomor_kunjungan || '').localeCompare(b.nomor_kunjungan || '', 'id');
+            case 'kunjungan_desc':
+                return (b.nomor_kunjungan || '').localeCompare(a.nomor_kunjungan || '', 'id');
+            default:
+                return 0;
+        }
+    });
+    return list;
+};
 
 
 const doFilterSelesai = () => {
@@ -438,42 +474,51 @@ const getAge = (birthDate: string) => {
 
 const filteredUmum = computed(() => {
     let list = props.antrian.filter(item => item.jenis_layanan !== 'surat_sehat');
-    if (!searchAntrian.value) return list;
-    const s = searchAntrian.value.toLowerCase();
-    return list.filter(item => 
-        item.pasien.nama.toLowerCase().includes(s) || 
-        item.pasien.nomor_rm.toLowerCase().includes(s) ||
-        item.nomor_kunjungan.toLowerCase().includes(s)
-    );
+    if (searchAntrian.value) {
+        const s = searchAntrian.value.toLowerCase();
+        list = list.filter(item =>
+            item.pasien.nama.toLowerCase().includes(s) ||
+            item.pasien.nomor_rm.toLowerCase().includes(s) ||
+            item.nomor_kunjungan.toLowerCase().includes(s)
+        );
+    }
+    return sortDokterItems(list, selectedSort.value);
 });
 
 const filteredSuratSehat = computed(() => {
     let list = props.antrian.filter(item => item.jenis_layanan === 'surat_sehat');
-    if (!searchSuratSehat.value) return list;
-    const s = searchSuratSehat.value.toLowerCase();
-    return list.filter(item => 
-        item.pasien.nama.toLowerCase().includes(s) || 
-        item.pasien.nomor_rm.toLowerCase().includes(s) ||
-        item.nomor_kunjungan.toLowerCase().includes(s)
-    );
+    if (searchSuratSehat.value) {
+        const s = searchSuratSehat.value.toLowerCase();
+        list = list.filter(item =>
+            item.pasien.nama.toLowerCase().includes(s) ||
+            item.pasien.nomor_rm.toLowerCase().includes(s) ||
+            item.nomor_kunjungan.toLowerCase().includes(s)
+        );
+    }
+    return sortDokterItems(list, selectedSortSuratSehat.value);
 });
 
 const selesaiUmum = computed(() => {
-    return props.pasien_selesai.filter(item => item.jenis_layanan !== 'surat_sehat');
+    const list = props.pasien_selesai.filter(item => item.jenis_layanan !== 'surat_sehat');
+    return sortDokterItems(list, selectedSortSelesai.value);
 });
 
 const selesaiSuratSehat = computed(() => {
-    return props.pasien_selesai.filter(item => item.jenis_layanan === 'surat_sehat');
+    const list = props.pasien_selesai.filter(item => item.jenis_layanan === 'surat_sehat');
+    return sortDokterItems(list, selectedSortSelesaiSuratSehat.value);
 });
 
 const filteredTerlewat = computed(() => {
-    if (!searchTerlewat.value) return props.antrian_terlewat;
-    const s = searchTerlewat.value.toLowerCase();
-    return props.antrian_terlewat.filter(item => 
-        item.pasien.nama.toLowerCase().includes(s) || 
-        item.pasien.nomor_rm.toLowerCase().includes(s) ||
-        item.nomor_kunjungan.toLowerCase().includes(s)
-    );
+    let list = props.antrian_terlewat || [];
+    if (searchTerlewat.value) {
+        const s = searchTerlewat.value.toLowerCase();
+        list = list.filter(item =>
+            item.pasien.nama.toLowerCase().includes(s) ||
+            item.pasien.nomor_rm.toLowerCase().includes(s) ||
+            item.nomor_kunjungan.toLowerCase().includes(s)
+        );
+    }
+    return sortDokterItems(list, selectedSortTerlewat.value);
 });
 
 // Watcher untuk filter global
@@ -629,8 +674,6 @@ const getTipePasienLabel = (tipe: string) => {
                         responsiveLayout="scroll"
                         class="p-datatable-sm"
                         emptyMessage="Tidak ada pasien yang siap diperiksa"
-                        :sortField="selectedSort.field"
-                        :sortOrder="selectedSort.order"
                     >
                         <Column header="No" style="width: 60px">
                             <template #body="{ index }">
@@ -745,7 +788,7 @@ const getTipePasienLabel = (tipe: string) => {
                         <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-xl shadow-sm space-y-3">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <!-- Field: Search -->
-                                <div class="flex flex-col gap-1.5 col-span-2">
+                                <div class="flex flex-col gap-1.5">
                                     <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Cari Pasien Terlewat</span>
                                     <InputGroup class="!shadow-sm !rounded-xl overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all">
                                         <InputGroupAddon class="!bg-white !border-0 !px-3">
@@ -755,6 +798,28 @@ const getTipePasienLabel = (tipe: string) => {
                                             v-model="searchTerlewat"
                                             placeholder="Nama / RM / No. Kunj..."
                                             class="!border-0 !text-xs !py-2 !pl-0 focus:!ring-0 placeholder:text-gray-300"
+                                        />
+                                    </InputGroup>
+                                </div>
+
+                                <!-- Field: Sort -->
+                                <div class="flex flex-col gap-1.5">
+                                    <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Urutan Antrian</span>
+                                    <InputGroup class="!shadow-sm !rounded-xl overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all">
+                                        <InputGroupAddon class="!bg-white !border-0 !px-3">
+                                            <i class="pi pi-sort-alt text-orange-500 text-[10px]"></i>
+                                        </InputGroupAddon>
+                                        <Select
+                                            v-model="selectedSortTerlewat"
+                                            :options="sortOptions"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            placeholder="Urutkan"
+                                            class="!border-0 !text-xs !py-0 focus:!ring-0 flex-1"
+                                            :pt="{
+                                                root: { class: '!border-0 !shadow-none' },
+                                                label: { class: '!py-2 !px-0 !text-xs' }
+                                            }"
                                         />
                                     </InputGroup>
                                 </div>
@@ -915,7 +980,7 @@ const getTipePasienLabel = (tipe: string) => {
                                                         <i class="pi pi-sort-alt text-blue-500 text-[10px]"></i>
                                                     </InputGroupAddon>
                                                     <Select 
-                                                        v-model="selectedSort" 
+                                                        v-model="selectedSortSelesai" 
                                                         :options="sortOptions" 
                                                         optionLabel="label" 
                                                         optionValue="value"
@@ -961,8 +1026,6 @@ const getTipePasienLabel = (tipe: string) => {
                         responsiveLayout="scroll"
                         class="p-datatable-sm"
                         emptyMessage="Tidak ada riwayat pasien yang selesai diperiksa"
-                        :sortField="selectedSort.field"
-                        :sortOrder="selectedSort.order"
                     >
                         <Column header="No" style="width: 60px">
                             <template #body="{ index }">
@@ -1156,8 +1219,6 @@ const getTipePasienLabel = (tipe: string) => {
                         class="p-datatable-sm"
                         stripedRows
                         emptyMessage="Tidak ada antrian surat sehat"
-                        :sortField="selectedSortSuratSehat.field"
-                        :sortOrder="selectedSortSuratSehat.order"
                     >
                         <Column header="No" style="width: 60px">
                             <template #body="{ index }">
@@ -1292,7 +1353,7 @@ const getTipePasienLabel = (tipe: string) => {
                                             <i class="pi pi-sort-alt text-teal-500 text-[10px]"></i>
                                         </InputGroupAddon>
                                         <Select 
-                                            v-model="selectedSort" 
+                                            v-model="selectedSortSelesaiSuratSehat" 
                                             :options="sortOptions" 
                                             optionLabel="label" 
                                             optionValue="value"
@@ -1338,8 +1399,6 @@ const getTipePasienLabel = (tipe: string) => {
                         class="p-datatable-sm"
                         stripedRows
                         emptyMessage="Tidak ada riwayat surat sehat"
-                        :sortField="selectedSort.field"
-                        :sortOrder="selectedSort.order"
                     >
                         <Column header="No" style="width: 60px">
                             <template #body="{ index }">

@@ -6,6 +6,9 @@ import { formatDateToLocalString } from '@/utils/date';
 import Button from 'primevue/button';
 import DatePicker from 'primevue/datepicker';
 import Select from 'primevue/select';
+import InputText from 'primevue/inputtext';
+import InputGroup from 'primevue/inputgroup';
+import InputGroupAddon from 'primevue/inputgroupaddon';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Tag from 'primevue/tag';
@@ -98,6 +101,11 @@ interface PasienOption {
     tipe_pasien: string;
     email: string | null;
     jenis_kelamin: string;
+    umur: number | null;
+    fakultas: string | null;
+    prodi: string | null;
+    screening_count: number;
+    last_screening_at: string | null;
 }
 
 interface CompareStat {
@@ -295,6 +303,103 @@ const formattedPasienOptions = computed(() =>
         tipeLabel: tipeLabelMap[p.tipe_pasien] || p.tipe_pasien,
     }))
 );
+
+// State filter, search, dan sort untuk daftar pilih pasien
+const pasienSearch = ref('');
+const pasienFilterTipe = ref('semua');
+const pasienFilterGender = ref('semua');
+const pasienSort = ref('last_desc');
+
+const pasienGenderOptions = [
+    { label: 'Semua J.K', value: 'semua' },
+    { label: 'Laki-laki', value: 'L' },
+    { label: 'Perempuan', value: 'P' },
+];
+
+const pasienSortOptions = [
+    { label: 'Screening Terbaru', value: 'last_desc' },
+    { label: 'Screening Terbanyak', value: 'count_desc' },
+    { label: 'Nama: A-Z', value: 'nama_asc' },
+    { label: 'Nama: Z-A', value: 'nama_desc' },
+    { label: 'No. RM: Terbaru', value: 'rm_desc' },
+    { label: 'No. RM: Terlama', value: 'rm_asc' },
+];
+
+const filteredPasienDirectory = computed(() => {
+    let list = [...formattedPasienOptions.value];
+
+    if (pasienSearch.value.trim()) {
+        const term = pasienSearch.value.trim().toLowerCase();
+        list = list.filter(
+            (p) =>
+                p.nama.toLowerCase().includes(term) ||
+                p.nomor_rm.toLowerCase().includes(term) ||
+                (p.nik && p.nik.toLowerCase().includes(term)) ||
+                (p.email && p.email.toLowerCase().includes(term)) ||
+                (p.fakultas && p.fakultas.toLowerCase().includes(term))
+        );
+    }
+
+    if (pasienFilterTipe.value !== 'semua') {
+        list = list.filter((p) => p.tipe_pasien === pasienFilterTipe.value);
+    }
+
+    if (pasienFilterGender.value !== 'semua') {
+        list = list.filter((p) => p.jenis_kelamin === pasienFilterGender.value);
+    }
+
+    list.sort((a, b) => {
+        switch (pasienSort.value) {
+            case 'nama_asc':
+                return a.nama.localeCompare(b.nama, 'id');
+            case 'nama_desc':
+                return b.nama.localeCompare(a.nama, 'id');
+            case 'count_desc':
+                return b.screening_count - a.screening_count || a.nama.localeCompare(b.nama, 'id');
+            case 'rm_asc':
+                return a.nomor_rm.localeCompare(b.nomor_rm, 'id');
+            case 'rm_desc':
+                return b.nomor_rm.localeCompare(a.nomor_rm, 'id');
+            case 'last_desc':
+            default: {
+                const ta = a.last_screening_at ? new Date(a.last_screening_at).getTime() : 0;
+                const tb = b.last_screening_at ? new Date(b.last_screening_at).getTime() : 0;
+                return tb - ta || a.nama.localeCompare(b.nama, 'id');
+            }
+        }
+    });
+
+    return list;
+});
+
+const selectPasienFromList = (pasienId: number) => {
+    selectedPasienId.value = pasienId;
+    visitWithParams({ mode: 'pasien', pasienId });
+};
+
+const clearSelectedPasien = () => {
+    selectedPasienId.value = null;
+    visitWithParams({ mode: 'pasien', pasienId: null });
+};
+
+const formatLastScreening = (dateStr: string | null) => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+};
+
+const getTipeSeverity = (tipe: string): 'info' | 'success' | 'warn' | 'secondary' => {
+    const map: Record<string, 'info' | 'success' | 'warn' | 'secondary'> = {
+        mahasiswa: 'info',
+        dosen: 'success',
+        tendik: 'warn',
+        umum: 'secondary',
+    };
+    return map[tipe] || 'secondary';
+};
 
 const visitWithParams = (params: {
     mode?: 'keseluruhan' | 'pasien';
@@ -1862,9 +1967,9 @@ const pasienComparisonRows = computed(() => {
             <!-- MODE 2: REKAP PER PASIEN                            -->
             <!-- =================================================== -->
             <template v-else>
-                <!-- Filter Bar Mode Per Pasien -->
+                <!-- Filter Bar Periode Mode Per Pasien -->
                 <div class="bg-gray-50/70 p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
-                    <div class="flex flex-wrap items-end gap-4 w-full">
+                    <div class="flex flex-wrap items-end gap-4">
                         <div class="flex flex-col gap-1.5">
                             <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Tanggal Mulai</span>
                             <DatePicker
@@ -1890,40 +1995,11 @@ const pasienComparisonRows = computed(() => {
                                 inputClass="!border-gray-200 !rounded-xl !text-xs !py-2 !pl-3 !pr-10 shadow-sm w-full"
                             />
                         </div>
-                        <div class="flex flex-col gap-1.5 flex-1 min-w-[260px] max-w-md">
-                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Pilih Pasien</span>
-                            <Select
-                                v-model="selectedPasienId"
-                                :options="formattedPasienOptions"
-                                optionLabel="searchLabel"
-                                optionValue="id"
-                                filter
-                                filterPlaceholder="Cari nama, No. RM, atau NIK..."
-                                placeholder="Pilih pasien screening..."
-                                emptyFilterMessage="Pasien tidak ditemukan"
-                                emptyMessage="Belum ada pasien yang memiliki riwayat screening"
-                                class="w-full !rounded-xl !border-gray-200 !text-xs shadow-sm"
-                                @change="applyPasienFilter"
-                            >
-                                <template #option="{ option }">
-                                    <div class="flex flex-col py-0.5">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <span class="font-bold text-gray-800 text-xs">{{ option.nama }}</span>
-                                            <span class="text-[10px] font-semibold bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
-                                                {{ option.tipeLabel }}
-                                            </span>
-                                        </div>
-                                        <span class="text-[11px] text-gray-500">
-                                            {{ option.nomor_rm }} | {{ option.email ? option.email : 'Email belum terdaftar' }}
-                                        </span>
-                                    </div>
-                                </template>
-                            </Select>
-                        </div>
                         <div class="flex items-center gap-2">
                             <Button
-                                label="Tampilkan"
-                                icon="pi pi-search"
+                                v-if="pasienRekap"
+                                label="Terapkan Periode"
+                                icon="pi pi-filter"
                                 @click="applyPasienFilter"
                                 severity="success"
                                 class="!rounded-xl !text-xs font-bold shadow-sm !px-4 !py-2"
@@ -1938,20 +2014,144 @@ const pasienComparisonRows = computed(() => {
                             />
                         </div>
                     </div>
+
+                    <div v-if="pasienRekap" class="flex items-center gap-2">
+                        <Button
+                            label="Kembali ke Daftar Pasien"
+                            icon="pi pi-users"
+                            severity="info"
+                            outlined
+                            @click="clearSelectedPasien"
+                            class="!rounded-xl !text-xs font-bold !px-4 !py-2"
+                        />
+                    </div>
                 </div>
 
-                <!-- Empty State: Belum Pilih Pasien -->
-                <div
-                    v-if="!pasienRekap"
-                    class="bg-white rounded-2xl border border-gray-200 border-dashed p-14 flex flex-col items-center justify-center text-center"
-                >
-                    <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                        <i class="pi pi-user text-2xl"></i>
+                <!-- Daftar Pasien Screening (Filter, Search, Sort) untuk Memilih Pasien -->
+                <div v-if="!pasienRekap" class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+                    <div class="bg-gray-50/70 px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-1.5 h-4 bg-blue-600 rounded-full"></span>
+                            <h3 class="font-bold text-sm text-gray-800">Daftar Pasien Screening</h3>
+                        </div>
+                        <span class="text-xs text-gray-500">
+                            Menampilkan <strong class="text-gray-800">{{ filteredPasienDirectory.length }}</strong> dari {{ formattedPasienOptions.length }} pasien — pilih pasien untuk melihat rekap &amp; tren
+                        </span>
                     </div>
-                    <h3 class="text-base font-bold text-gray-800">Pilih Pasien untuk Melihat Tren Screening</h3>
-                    <p class="text-xs text-gray-500 mt-1.5 max-w-md">
-                        Gunakan kolom <strong>Pilih Pasien</strong> di atas untuk melihat rekapitulasi screening, grafik perkembangan hasil, ekspor PDF/Excel, serta mengirim rekapan langsung ke email pasien.
-                    </p>
+
+                    <!-- Controls: Search, Filter Jenis Pasien, Filter Gender, Sort -->
+                    <div class="p-4 border-b border-gray-100 bg-gray-50/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Cari Pasien</span>
+                            <InputGroup class="!shadow-sm !rounded-xl overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-blue-500/20">
+                                <InputGroupAddon class="!bg-white !border-0 !px-3">
+                                    <i class="pi pi-search text-blue-500 text-[10px]"></i>
+                                </InputGroupAddon>
+                                <InputText
+                                    v-model="pasienSearch"
+                                    placeholder="Nama / No. RM / NIK / Email..."
+                                    class="!border-0 !text-xs !py-2 !pl-0 focus:!ring-0"
+                                />
+                            </InputGroup>
+                        </div>
+
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Jenis Pasien</span>
+                            <Select
+                                v-model="pasienFilterTipe"
+                                :options="tipePasienOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                class="w-full !rounded-xl !border-gray-200 !text-xs shadow-sm"
+                            />
+                        </div>
+
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Jenis Kelamin</span>
+                            <Select
+                                v-model="pasienFilterGender"
+                                :options="pasienGenderOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                class="w-full !rounded-xl !border-gray-200 !text-xs shadow-sm"
+                            />
+                        </div>
+
+                        <div class="flex flex-col gap-1">
+                            <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Urutkan</span>
+                            <Select
+                                v-model="pasienSort"
+                                :options="pasienSortOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                class="w-full !rounded-xl !border-gray-200 !text-xs shadow-sm"
+                            />
+                        </div>
+                    </div>
+
+                    <DataTable
+                        :value="filteredPasienDirectory"
+                        :paginator="filteredPasienDirectory.length > 10"
+                        :rows="10"
+                        :rowsPerPageOptions="[10, 25, 50]"
+                        dataKey="id"
+                        responsiveLayout="scroll"
+                        class="p-datatable-sm text-xs"
+                        stripedRows
+                        emptyMessage="Tidak ada pasien screening yang sesuai dengan filter."
+                    >
+                        <Column header="No" style="width: 50px">
+                            <template #body="{ index }">{{ index + 1 }}</template>
+                        </Column>
+                        <Column field="nomor_rm" header="No. RM" style="min-width: 120px">
+                            <template #body="{ data }">
+                                <span class="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                                    {{ data.nomor_rm }}
+                                </span>
+                            </template>
+                        </Column>
+                        <Column header="Nama Pasien" style="min-width: 220px">
+                            <template #body="{ data }">
+                                <div class="font-bold text-gray-900">{{ data.nama }}</div>
+                                <div class="text-[11px] mt-0.5" :class="data.email ? 'text-teal-700' : 'text-amber-600'">
+                                    <i class="pi pi-envelope text-[10px] mr-1"></i>
+                                    <span>{{ data.email ? data.email : 'Email belum terdaftar' }}</span>
+                                </div>
+                            </template>
+                        </Column>
+                        <Column header="Jenis Pasien" style="min-width: 150px">
+                            <template #body="{ data }">
+                                <Tag :value="data.tipeLabel" :severity="getTipeSeverity(data.tipe_pasien)" class="!text-[10px]" />
+                                <div v-if="data.fakultas" class="text-[10px] text-gray-500 mt-1">
+                                    {{ data.fakultas }}{{ data.prodi ? ' / ' + data.prodi : '' }}
+                                </div>
+                            </template>
+                        </Column>
+                        <Column header="J.K / Usia" style="min-width: 115px">
+                            <template #body="{ data }">
+                                <div class="font-medium text-gray-700">{{ data.jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan' }}</div>
+                                <div class="text-[10px] text-gray-500">{{ data.umur !== null ? `${data.umur} Thn` : '-' }}</div>
+                            </template>
+                        </Column>
+                        <Column header="Riwayat Screening" style="min-width: 150px">
+                            <template #body="{ data }">
+                                <div class="font-bold text-gray-800">{{ data.screening_count }} kali</div>
+                                <div class="text-[10px] text-gray-500">Terakhir: {{ formatLastScreening(data.last_screening_at) }}</div>
+                            </template>
+                        </Column>
+                        <Column header="Aksi" style="width: 150px" class="text-center">
+                            <template #body="{ data }">
+                                <Button
+                                    label="Lihat Rekap"
+                                    icon="pi pi-chart-line"
+                                    severity="success"
+                                    size="small"
+                                    class="!rounded-xl !text-[11px] font-bold !px-3 !py-1.5 shadow-sm"
+                                    @click="selectPasienFromList(data.id)"
+                                />
+                            </template>
+                        </Column>
+                    </DataTable>
                 </div>
 
                 <!-- Konten Rekap Pasien Terpilih -->

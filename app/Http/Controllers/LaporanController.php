@@ -416,9 +416,33 @@ class LaporanController extends Controller
                     $q->orWhere('id', $pasienId);
                 }
             })
-            ->select(['id', 'nomor_rm', 'nama', 'nik', 'tipe_pasien', 'email', 'jenis_kelamin'])
+            ->withCount(['rekamMedis as screening_count' => function ($rm) {
+                $rm->where('jenis_layanan', 'screening')
+                    ->where('status', '!=', RekamMedis::STATUS_BATAL);
+            }])
+            ->withMax(['rekamMedis as last_screening_at' => function ($rm) {
+                $rm->where('jenis_layanan', 'screening')
+                    ->where('status', '!=', RekamMedis::STATUS_BATAL);
+            }], 'tanggal_kunjungan')
+            ->select(['id', 'nomor_rm', 'nama', 'nik', 'tipe_pasien', 'email', 'jenis_kelamin', 'tanggal_lahir', 'fakultas', 'prodi'])
             ->orderBy('nama')
-            ->get();
+            ->get()
+            ->map(function (Pasien $p) {
+                return [
+                    'id' => $p->id,
+                    'nomor_rm' => $p->nomor_rm,
+                    'nama' => $p->nama,
+                    'nik' => $p->nik,
+                    'tipe_pasien' => $p->tipe_pasien,
+                    'email' => $p->email,
+                    'jenis_kelamin' => $p->jenis_kelamin,
+                    'umur' => $p->umur,
+                    'fakultas' => $p->fakultas,
+                    'prodi' => $p->prodi,
+                    'screening_count' => (int) ($p->screening_count ?? 0),
+                    'last_screening_at' => $p->last_screening_at,
+                ];
+            });
 
         $pasienRekap = null;
         if ($mode === 'pasien' && $pasienId) {

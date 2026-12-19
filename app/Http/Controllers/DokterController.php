@@ -8,6 +8,7 @@ use App\Models\RekamMedis;
 use App\Models\ResepObat;
 use App\Models\SuratDokter;
 use App\Models\Tindakan;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -17,12 +18,22 @@ class DokterController extends Controller
 {
     public function antrian(Request $request)
     {
+        /** @var User|null $user */
+        $user = $request->user();
+
         // 1. Ambil antrian aktif (Siap Dokter & Sedang Diperiksa) - KHUSUS HARI INI
-        $queryAntrian = RekamMedis::with(['pasien', 'anamnesis', 'anamnesis.perawat'])
+        $queryAntrian = RekamMedis::with(['pasien', 'anamnesis', 'anamnesis.perawat', 'dokter:id,name,specialization'])
             ->whereHas('pasien')
             ->whereIn('status', [RekamMedis::STATUS_SIAP_DOKTER, RekamMedis::STATUS_SEDANG_DIPERIKSA])
             ->whereDate('tanggal_kunjungan', Carbon::today())
             ->where('jenis_layanan', '!=', 'screening');
+
+        if ($user instanceof User && $user->isDokter()) {
+            $queryAntrian->where(function ($q) use ($user) {
+                $q->where('dokter_id', $user->id)
+                    ->orWhereNull('dokter_id');
+            });
+        }
 
         if ($request->filled('jenis_layanan') && $request->jenis_layanan !== 'semua') {
             $queryAntrian->where('jenis_layanan', $request->jenis_layanan);
@@ -34,7 +45,7 @@ class DokterController extends Controller
             });
         }
 
-        $antrian = $queryAntrian->orderByRaw("FIELD(status, '" . RekamMedis::STATUS_SEDANG_DIPERIKSA . "', '" . RekamMedis::STATUS_SIAP_DOKTER . "')")
+        $antrian = $queryAntrian->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [RekamMedis::STATUS_SEDANG_DIPERIKSA])
             ->orderBy('updated_at', 'asc')
             ->get();
 
@@ -43,11 +54,18 @@ class DokterController extends Controller
         $tindakans = Tindakan::where('is_active', true)->orderBy('nama')->get();
 
         // 3. Ambil antrian terlewat jadwal
-        $queryTerlewat = RekamMedis::with(['pasien', 'anamnesis'])
+        $queryTerlewat = RekamMedis::with(['pasien', 'anamnesis', 'dokter:id,name,specialization'])
             ->whereHas('pasien')
             ->whereIn('status', [RekamMedis::STATUS_SIAP_DOKTER, RekamMedis::STATUS_SEDANG_DIPERIKSA])
             ->whereDate('tanggal_kunjungan', '<', today())
             ->where('jenis_layanan', '!=', 'screening');
+
+        if ($user instanceof User && $user->isDokter()) {
+            $queryTerlewat->where(function ($q) use ($user) {
+                $q->where('dokter_id', $user->id)
+                    ->orWhereNull('dokter_id');
+            });
+        }
 
         if ($request->filled('jenis_layanan') && $request->jenis_layanan !== 'semua') {
             $queryTerlewat->where('jenis_layanan', $request->jenis_layanan);
@@ -117,10 +135,21 @@ class DokterController extends Controller
 
     }
 
-    public function pemeriksaanForm(RekamMedis $rekamMedis)
+    public function pemeriksaanForm(Request $request, RekamMedis $rekamMedis)
     {
+        /** @var User|null $user */
+        $user = $request->user();
+        if ($user instanceof User && $user->isDokter() && $rekamMedis->dokter_id !== null && (int) $rekamMedis->dokter_id !== (int) $user->id) {
+            return redirect()->route('dokter.antrian')
+                ->with('error', 'Pasien ini ditugaskan kepada dokter lain.');
+        }
+
         if ($rekamMedis->getAttribute('status') === RekamMedis::STATUS_SIAP_DOKTER) {
-            $rekamMedis->update(['status' => RekamMedis::STATUS_SEDANG_DIPERIKSA]);
+            $update = ['status' => RekamMedis::STATUS_SEDANG_DIPERIKSA];
+            if ($rekamMedis->dokter_id === null && $user instanceof User && $user->isDokter()) {
+                $update['dokter_id'] = $user->id;
+            }
+            $rekamMedis->update($update);
         }
 
         $rekamMedis->load(['pasien', 'anamnesis', 'anamnesis.perawat']);

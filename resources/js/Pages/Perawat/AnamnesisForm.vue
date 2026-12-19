@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Button from 'primevue/button';
@@ -102,6 +102,13 @@ interface PemeriksaanItem {
     resep_obats?: ResepItem[];
 }
 
+interface DokterOption {
+    id: number;
+    name: string;
+    specialization?: string | null;
+    nip?: string | null;
+}
+
 interface RekamMedisItem {
     id: number;
     nomor_kunjungan: string;
@@ -109,6 +116,7 @@ interface RekamMedisItem {
     jenis_layanan: string;
     status: string;
     catatan?: string;
+    dokter_id?: number | null;
     pasien: Pasien;
     anamnesis?: Anamnesis;
     pemeriksaan?: PemeriksaanItem;
@@ -116,7 +124,9 @@ interface RekamMedisItem {
         name: string;
     };
     dokter?: {
+        id?: number;
         name: string;
+        specialization?: string | null;
     };
 }
 
@@ -124,6 +134,7 @@ interface Props {
     rekamMedis: RekamMedisItem;
     riwayatScreening?: RekamMedisItem[];
     riwayatKunjungan?: RekamMedisItem[];
+    dokters?: DokterOption[];
 }
 
 const props = defineProps<Props>();
@@ -168,7 +179,21 @@ const form = useForm({
     hemoglobin: props.rekamMedis.anamnesis?.hemoglobin ? Number(props.rekamMedis.anamnesis.hemoglobin) : null,
     buta_warna: props.rekamMedis.anamnesis?.buta_warna || null,
     golongan_darah: props.rekamMedis.pasien?.golongan_darah || null,
+    dokter_id: props.rekamMedis.dokter_id ?? null,
 });
+
+const dokterOptions = computed(() =>
+    (props.dokters || []).map((d) => ({
+        id: d.id,
+        name: d.name,
+        specialization: d.specialization || null,
+        label: d.specialization ? `${d.name} (${d.specialization})` : d.name,
+    }))
+);
+
+const canAssignDokter = computed(
+    () => !isScreening && !['sedang_diperiksa', 'selesai'].includes(props.rekamMedis.status)
+);
 
 const getAge = (birthDate: string) => {
     if (!birthDate) return 0;
@@ -466,23 +491,25 @@ const formatTindakLanjut = (val?: string) => {
                                     />
                                 </div>
                                 <div class="flex items-center gap-3">
-                                    <div class="flex-1">
+                                    <div class="flex-1 min-w-0">
                                         <span class="text-[10px] text-slate-500 font-semibold block mb-1">Sistolik</span>
                                         <InputNumber
                                             v-model="form.tekanan_darah_sistolik"
                                             placeholder="120"
+                                            fluid
                                             class="w-full"
-                                            :inputClass="'!text-center !font-bold !rounded-xl !border-slate-300'"
+                                            :inputClass="'w-full min-w-0 !text-center !font-bold !rounded-xl !border-slate-300'"
                                         />
                                     </div>
                                     <span class="text-2xl font-bold text-slate-300 mt-4">/</span>
-                                    <div class="flex-1">
+                                    <div class="flex-1 min-w-0">
                                         <span class="text-[10px] text-slate-500 font-semibold block mb-1">Diastolik</span>
                                         <InputNumber
                                             v-model="form.tekanan_darah_diastolik"
                                             placeholder="80"
+                                            fluid
                                             class="w-full"
-                                            :inputClass="'!text-center !font-bold !rounded-xl !border-slate-300'"
+                                            :inputClass="'w-full min-w-0 !text-center !font-bold !rounded-xl !border-slate-300'"
                                         />
                                     </div>
                                 </div>
@@ -490,13 +517,13 @@ const formatTindakLanjut = (val?: string) => {
 
                             <!-- Tinggi Badan & Berat Badan Grid -->
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div class="flex flex-col gap-1.5">
+                                <div class="flex flex-col gap-1.5 min-w-0">
                                     <label class="font-bold text-xs text-slate-700">Tinggi Badan (cm)</label>
-                                    <InputNumber v-model="form.tinggi_badan" placeholder="170" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                    <InputNumber v-model="form.tinggi_badan" placeholder="170" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
+                                <div class="flex flex-col gap-1.5 min-w-0">
                                     <label class="font-bold text-xs text-slate-700">Berat Badan (kg)</label>
-                                    <InputNumber v-model="form.berat_badan" :minFractionDigits="1" placeholder="65.0" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                    <InputNumber v-model="form.berat_badan" :minFractionDigits="1" placeholder="65.0" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
                             </div>
 
@@ -520,22 +547,22 @@ const formatTindakLanjut = (val?: string) => {
                             </div>
 
                             <!-- Vital signs Tambahan (Suhu, Nadi, Respirasi, Skala Nyeri) untuk Pemeriksaan Umum -->
-                            <div v-if="!isScreening" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Suhu Tubuh (°C)</label>
-                                    <InputNumber v-model="form.suhu" :minFractionDigits="1" placeholder="36.5" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                            <div v-if="!isScreening" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2">
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Suhu Tubuh (°C)</label>
+                                    <InputNumber v-model="form.suhu" :minFractionDigits="1" placeholder="36.5" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Nadi (x/menit)</label>
-                                    <InputNumber v-model="form.nadi" placeholder="80" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Nadi (x/menit)</label>
+                                    <InputNumber v-model="form.nadi" placeholder="80" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Respirasi (x/menit)</label>
-                                    <InputNumber v-model="form.respirasi" placeholder="20" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Respirasi (x/menit)</label>
+                                    <InputNumber v-model="form.respirasi" placeholder="20" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Skala Nyeri (0-10)</label>
-                                    <InputNumber v-model="form.skala_nyeri" :min="0" :max="10" placeholder="0" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Skala Nyeri (0-10)</label>
+                                    <InputNumber v-model="form.skala_nyeri" :min="0" :max="10" placeholder="0" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
                             </div>
                         </div>
@@ -560,7 +587,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.lingkar_perut" placeholder="80" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.lingkar_perut" placeholder="80" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Gula Darah -->
@@ -586,7 +613,7 @@ const formatTindakLanjut = (val?: string) => {
                                         placeholder="Pilih Jenis Gula Darah"
                                         class="w-full !rounded-xl !border-slate-300"
                                     />
-                                    <InputNumber v-model="form.gula_darah" placeholder="100" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                    <InputNumber v-model="form.gula_darah" placeholder="100" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
                             </div>
 
@@ -601,7 +628,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.asam_urat" :minFractionDigits="1" placeholder="5.5" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.asam_urat" :minFractionDigits="1" placeholder="5.5" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Kolesterol -->
@@ -615,7 +642,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.kolesterol" placeholder="150" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.kolesterol" placeholder="150" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Hemoglobin -->
@@ -629,7 +656,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.hemoglobin" :minFractionDigits="1" placeholder="14.0" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.hemoglobin" :minFractionDigits="1" placeholder="14.0" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Buta Warna -->
@@ -779,30 +806,67 @@ const formatTindakLanjut = (val?: string) => {
                     </div>
 
                     <!-- ACTION BUTTONS FOOTER -->
-                    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
-                        <Link
-                            :href="route('perawat.antrian')"
-                            class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs flex items-center gap-2"
+                    <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                        <!-- Penugasan Dokter Pemeriksa (Khusus Non-Screening Sebelum Diperiksa Dokter) -->
+                        <div
+                            v-if="canAssignDokter"
+                            class="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
                         >
-                            <i class="pi pi-arrow-left"></i>
-                            Batal / Kembali
-                        </Link>
-                        <div class="flex items-center gap-3">
-                            <Button
-                                label="Simpan Sebagai Draf"
-                                icon="pi pi-save"
-                                severity="secondary"
-                                outlined
-                                class="!rounded-xl !text-xs font-bold"
-                                @click="submitAnamnesis('draft')"
-                            />
-                            <Button
-                                :label="isScreening ? 'Simpan Data Screening' : (['sedang_diperiksa', 'selesai'].includes(rekamMedis.status) ? 'Simpan Askep' : 'Simpan & Lanjut ke Dokter')"
-                                icon="pi pi-check-circle"
-                                severity="success"
-                                class="!rounded-xl !text-xs font-bold shadow-sm hover:shadow-md transition-all"
-                                @click="submitAnamnesis('lanjut')"
-                            />
+                            <div class="space-y-0.5">
+                                <label class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                                    <i class="pi pi-user-plus text-emerald-600 text-xs"></i>
+                                    <span>Tugaskan ke Dokter Pemeriksa</span>
+                                </label>
+                                <p class="text-[11px] text-slate-500">
+                                    Pilih dokter tertentu agar pasien tampil di antrian akun dokter tersebut, atau kosongkan untuk semua dokter.
+                                </p>
+                            </div>
+                            <div class="w-full md:w-72 shrink-0">
+                                <Select
+                                    v-model="form.dokter_id"
+                                    :options="dokterOptions"
+                                    optionLabel="label"
+                                    optionValue="id"
+                                    placeholder="Semua Dokter (Antrian Umum)"
+                                    showClear
+                                    filter
+                                    filterPlaceholder="Cari nama dokter..."
+                                    emptyMessage="Belum ada akun dokter aktif"
+                                    class="w-full !rounded-xl !border-slate-300 !text-xs bg-white"
+                                />
+                                <small v-if="form.errors.dokter_id" class="text-rose-600 text-[11px] font-medium block mt-1">
+                                    {{ form.errors.dokter_id }}
+                                </small>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <Link
+                                :href="route('perawat.antrian')"
+                                class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs flex items-center gap-2"
+                            >
+                                <i class="pi pi-arrow-left"></i>
+                                Batal / Kembali
+                            </Link>
+                            <div class="flex items-center gap-3">
+                                <Button
+                                    label="Simpan Sebagai Draf"
+                                    icon="pi pi-save"
+                                    severity="secondary"
+                                    outlined
+                                    class="!rounded-xl !text-xs font-bold"
+                                    :loading="form.processing"
+                                    @click="submitAnamnesis('draft')"
+                                />
+                                <Button
+                                    :label="isScreening ? 'Simpan Data Screening' : (['sedang_diperiksa', 'selesai'].includes(rekamMedis.status) ? 'Simpan Askep' : 'Simpan & Lanjut ke Dokter')"
+                                    icon="pi pi-check-circle"
+                                    severity="success"
+                                    class="!rounded-xl !text-xs font-bold shadow-sm hover:shadow-md transition-all"
+                                    :loading="form.processing"
+                                    @click="submitAnamnesis('lanjut')"
+                                />
+                            </div>
                         </div>
                     </div>
                 </div>

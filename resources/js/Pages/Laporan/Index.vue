@@ -45,6 +45,14 @@ const reports = [
         route: 'laporan.screening',
     },
     {
+        title: 'Rekapitulasi Screening',
+        description: 'Rekapitulasi keseluruhan & per pasien, rata-rata hasil screening, tren periode, dan kirim email pasien',
+        icon: 'pi-chart-line',
+        gradient: 'from-cyan-500 to-teal-600',
+        bgGlow: 'bg-cyan-500/10',
+        route: 'laporan.rekap-screening',
+    },
+    {
         title: 'Laporan Diagnosis (ICD)',
         description: 'Rekapitulasi 10 penyakit terbanyak dan keseluruhan hasil diagnosis pasien (ICD-10)',
         icon: 'pi-file-edit',

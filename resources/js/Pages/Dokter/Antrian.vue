@@ -659,6 +659,13 @@ const getTipePasienLabel = (tipe: string) => {
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-blue-100 text-blue-800">
                                             {{ getTipePasienLabel(data.pasien.tipe_pasien) }}
                                         </span>
+                                        <span
+                                            v-if="data.dokter"
+                                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-teal-100 text-teal-800"
+                                        >
+                                            <i class="pi pi-user text-[8px]"></i>
+                                            {{ data.dokter.name }}
+                                        </span>
                                     </div>
                                 </div>
                             </template>
@@ -791,6 +798,13 @@ const getTipePasienLabel = (tipe: string) => {
                                         </span>
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-blue-100 text-blue-800">
                                             {{ getTipePasienLabel(data.pasien.tipe_pasien) }}
+                                        </span>
+                                        <span
+                                            v-if="data.dokter"
+                                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-teal-100 text-teal-800"
+                                        >
+                                            <i class="pi pi-user text-[8px]"></i>
+                                            {{ data.dokter.name }}
                                         </span>
                                     </div>
                                 </div>
@@ -1168,6 +1182,13 @@ const getTipePasienLabel = (tipe: string) => {
                                     <div class="flex flex-wrap gap-1">
                                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-purple-100 text-purple-800">
                                             Surat Sehat
+                                        </span>
+                                        <span
+                                            v-if="data.dokter"
+                                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-teal-100 text-teal-800"
+                                        >
+                                            <i class="pi pi-user text-[8px]"></i>
+                                            {{ data.dokter.name }}
                                         </span>
                                     </div>
                                 </div>

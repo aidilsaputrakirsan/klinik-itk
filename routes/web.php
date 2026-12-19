@@ -116,6 +116,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/laporan/screening', [LaporanController::class, 'screening'])->name('laporan.screening');
         Route::get('/laporan/screening/pdf', [LaporanController::class, 'screeningPdf'])->name('laporan.screening.pdf');
         Route::get('/laporan/screening/excel', [LaporanController::class, 'screeningExcel'])->name('laporan.screening.excel');
+        Route::get('/laporan/rekap-screening', [LaporanController::class, 'rekapScreening'])->name('laporan.rekap-screening');
+        Route::get('/laporan/rekap-screening/pdf', [LaporanController::class, 'rekapScreeningPdf'])->name('laporan.rekap-screening.pdf');
+        Route::post('/laporan/rekap-screening/send-email', [LaporanController::class, 'rekapScreeningSendEmail'])->name('laporan.rekap-screening.send-email');
         Route::get('/laporan/diagnosis', [LaporanController::class, 'diagnosis'])->name('laporan.diagnosis');
         Route::get('/laporan/diagnosis/pdf', [LaporanController::class, 'diagnosisPdf'])->name('laporan.diagnosis.pdf');
     });

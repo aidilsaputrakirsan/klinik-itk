@@ -2,28 +2,43 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Pasien;
 use App\Models\RekamMedis;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $today = now()->toDateString();
         $now = now();
+        /** @var User|null $user */
+        $user = $request->user();
+
+        $siapDokterQuery = RekamMedis::where('status', 'siap_dokter')
+            ->whereDate('tanggal_kunjungan', $today);
+        $sedangDiperiksaQuery = RekamMedis::where('status', 'sedang_diperiksa')
+            ->whereDate('tanggal_kunjungan', $today);
+
+        if ($user instanceof User && $user->isDokter()) {
+            $scopeDokter = function ($q) use ($user) {
+                $q->where('dokter_id', $user->id)->orWhereNull('dokter_id');
+            };
+            $siapDokterQuery->where($scopeDokter);
+            $sedangDiperiksaQuery->where($scopeDokter);
+        }
         
         $stats = [
             'total_pasien' => Pasien::count(),
             'kunjungan_hari_ini' => RekamMedis::whereDate('tanggal_kunjungan', $today)->count(),
             'menunggu_perawat' => RekamMedis::where('status', 'menunggu_perawat')
                 ->whereDate('tanggal_kunjungan', $today)->count(),
-            'siap_dokter' => RekamMedis::where('status', 'siap_dokter')
-                ->whereDate('tanggal_kunjungan', $today)->count(),
-            'sedang_diperiksa' => RekamMedis::where('status', 'sedang_diperiksa')
-                ->whereDate('tanggal_kunjungan', $today)->count(),
+            'siap_dokter' => $siapDokterQuery->count(),
+            'sedang_diperiksa' => $sedangDiperiksaQuery->count(),
             'selesai_hari_ini' => RekamMedis::where('status', 'selesai')
                 ->whereDate('tanggal_kunjungan', $today)->count(),
         ];
@@ -37,11 +52,12 @@ class DashboardController extends Controller
         ];
 
         // Aktivitas Terbaru dari Activity Log
-        $aktivitas_terbaru = \App\Models\ActivityLog::with('user:id,name')
+        $aktivitas_terbaru = ActivityLog::with('user:id,name')
             ->orderBy('created_at', 'desc')
             ->take(5)
             ->get()
-            ->map(function (\App\Models\ActivityLog $log) {
+            ->map(function ($log) {
+                /** @var ActivityLog $log */
                 $subject = $log->subject();
                 $pasienNama = '-';
                 

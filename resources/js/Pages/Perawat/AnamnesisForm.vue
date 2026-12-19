@@ -466,23 +466,25 @@ const formatTindakLanjut = (val?: string) => {
                                     />
                                 </div>
                                 <div class="flex items-center gap-3">
-                                    <div class="flex-1">
+                                    <div class="flex-1 min-w-0">
                                         <span class="text-[10px] text-slate-500 font-semibold block mb-1">Sistolik</span>
                                         <InputNumber
                                             v-model="form.tekanan_darah_sistolik"
                                             placeholder="120"
+                                            fluid
                                             class="w-full"
-                                            :inputClass="'!text-center !font-bold !rounded-xl !border-slate-300'"
+                                            :inputClass="'w-full min-w-0 !text-center !font-bold !rounded-xl !border-slate-300'"
                                         />
                                     </div>
                                     <span class="text-2xl font-bold text-slate-300 mt-4">/</span>
-                                    <div class="flex-1">
+                                    <div class="flex-1 min-w-0">
                                         <span class="text-[10px] text-slate-500 font-semibold block mb-1">Diastolik</span>
                                         <InputNumber
                                             v-model="form.tekanan_darah_diastolik"
                                             placeholder="80"
+                                            fluid
                                             class="w-full"
-                                            :inputClass="'!text-center !font-bold !rounded-xl !border-slate-300'"
+                                            :inputClass="'w-full min-w-0 !text-center !font-bold !rounded-xl !border-slate-300'"
                                         />
                                     </div>
                                 </div>
@@ -490,13 +492,13 @@ const formatTindakLanjut = (val?: string) => {
 
                             <!-- Tinggi Badan & Berat Badan Grid -->
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div class="flex flex-col gap-1.5">
+                                <div class="flex flex-col gap-1.5 min-w-0">
                                     <label class="font-bold text-xs text-slate-700">Tinggi Badan (cm)</label>
-                                    <InputNumber v-model="form.tinggi_badan" placeholder="170" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                    <InputNumber v-model="form.tinggi_badan" placeholder="170" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
+                                <div class="flex flex-col gap-1.5 min-w-0">
                                     <label class="font-bold text-xs text-slate-700">Berat Badan (kg)</label>
-                                    <InputNumber v-model="form.berat_badan" :minFractionDigits="1" placeholder="65.0" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                    <InputNumber v-model="form.berat_badan" :minFractionDigits="1" placeholder="65.0" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
                             </div>
 
@@ -520,22 +522,22 @@ const formatTindakLanjut = (val?: string) => {
                             </div>
 
                             <!-- Vital signs Tambahan (Suhu, Nadi, Respirasi, Skala Nyeri) untuk Pemeriksaan Umum -->
-                            <div v-if="!isScreening" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Suhu Tubuh (°C)</label>
-                                    <InputNumber v-model="form.suhu" :minFractionDigits="1" placeholder="36.5" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                            <div v-if="!isScreening" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-2">
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Suhu Tubuh (°C)</label>
+                                    <InputNumber v-model="form.suhu" :minFractionDigits="1" placeholder="36.5" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Nadi (x/menit)</label>
-                                    <InputNumber v-model="form.nadi" placeholder="80" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Nadi (x/menit)</label>
+                                    <InputNumber v-model="form.nadi" placeholder="80" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Respirasi (x/menit)</label>
-                                    <InputNumber v-model="form.respirasi" placeholder="20" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Respirasi (x/menit)</label>
+                                    <InputNumber v-model="form.respirasi" placeholder="20" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
-                                <div class="flex flex-col gap-1.5">
-                                    <label class="font-bold text-xs text-slate-700">Skala Nyeri (0-10)</label>
-                                    <InputNumber v-model="form.skala_nyeri" :min="0" :max="10" placeholder="0" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <div class="flex flex-col gap-1.5 min-w-0">
+                                    <label class="font-bold text-xs text-slate-700 whitespace-nowrap">Skala Nyeri (0-10)</label>
+                                    <InputNumber v-model="form.skala_nyeri" :min="0" :max="10" placeholder="0" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
                             </div>
                         </div>
@@ -560,7 +562,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.lingkar_perut" placeholder="80" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.lingkar_perut" placeholder="80" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Gula Darah -->
@@ -586,7 +588,7 @@ const formatTindakLanjut = (val?: string) => {
                                         placeholder="Pilih Jenis Gula Darah"
                                         class="w-full !rounded-xl !border-slate-300"
                                     />
-                                    <InputNumber v-model="form.gula_darah" placeholder="100" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                    <InputNumber v-model="form.gula_darah" placeholder="100" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                                 </div>
                             </div>
 
@@ -601,7 +603,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.asam_urat" :minFractionDigits="1" placeholder="5.5" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.asam_urat" :minFractionDigits="1" placeholder="5.5" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Kolesterol -->
@@ -615,7 +617,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.kolesterol" placeholder="150" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.kolesterol" placeholder="150" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Hemoglobin -->
@@ -629,7 +631,7 @@ const formatTindakLanjut = (val?: string) => {
                                         class="!text-[10px]"
                                     />
                                 </div>
-                                <InputNumber v-model="form.hemoglobin" :minFractionDigits="1" placeholder="14.0" class="w-full" :inputClass="'!rounded-xl !border-slate-300'" />
+                                <InputNumber v-model="form.hemoglobin" :minFractionDigits="1" placeholder="14.0" fluid class="w-full" :inputClass="'w-full min-w-0 !rounded-xl !border-slate-300'" />
                             </div>
 
                             <!-- Buta Warna -->

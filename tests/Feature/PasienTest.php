@@ -110,4 +110,43 @@ class PasienTest extends TestCase
         $response->assertSessionHas('error', 'Pasien dengan NIK tersebut sudah terdaftar di Daftar Pasien Utama.');
         $this->assertTrue((bool)$draftPasien->fresh()->is_draft);
     }
+
+    public function test_can_sort_pasien_index_by_name_and_nomor_rm(): void
+    {
+        $this->actingAs($this->user);
+
+        Pasien::create([
+            'nomor_rm' => 'RM2026120002',
+            'nama' => 'Zaki Pratama',
+            'tanggal_lahir' => '1995-01-01',
+            'jenis_kelamin' => 'L',
+            'tipe_pasien' => 'mahasiswa',
+            'is_draft' => false,
+        ]);
+
+        Pasien::create([
+            'nomor_rm' => 'RM2026120001',
+            'nama' => 'Aulia Rahman',
+            'tanggal_lahir' => '1994-01-01',
+            'jenis_kelamin' => 'P',
+            'tipe_pasien' => 'dosen',
+            'is_draft' => false,
+        ]);
+
+        $this->get(route('pasien.index', ['sort' => 'nama_asc']))
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.sort', 'nama_asc')
+                ->where('pasiens.data.0.nama', 'Aulia Rahman')
+                ->where('pasiens.data.1.nama', 'Zaki Pratama')
+            );
+
+        $this->get(route('pasien.index', ['sort' => 'rm_desc']))
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.sort', 'rm_desc')
+                ->where('pasiens.data.0.nomor_rm', 'RM2026120002')
+                ->where('pasiens.data.1.nomor_rm', 'RM2026120001')
+            );
+    }
 }

@@ -29,11 +29,25 @@ class PasienController extends Controller
 
         $query->where('is_draft', false);
 
-        $pasiens = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
+        $sort = $request->input('sort', 'terbaru');
+        match ($sort) {
+            'terlama' => $query->orderBy('created_at', 'asc'),
+            'nama_asc' => $query->orderBy('nama', 'asc'),
+            'nama_desc' => $query->orderBy('nama', 'desc'),
+            'rm_asc' => $query->orderBy('nomor_rm', 'asc'),
+            'rm_desc' => $query->orderBy('nomor_rm', 'desc'),
+            default => $query->orderBy('created_at', 'desc'),
+        };
+
+        $pasiens = $query->paginate(15)->withQueryString();
 
         return Inertia::render('Pasien/Index', [
             'pasiens' => $pasiens,
-            'filters' => $request->only(['search', 'tipe_pasien']),
+            'filters' => [
+                'search' => $request->search,
+                'tipe_pasien' => $request->tipe_pasien,
+                'sort' => $sort,
+            ],
         ]);
     }
 

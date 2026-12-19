@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import DataTable from 'primevue/datatable';
@@ -32,6 +32,8 @@ interface AntrianItem {
     nomor_kunjungan: string;
     catatan: string;
     tanggal_kunjungan: string;
+    created_at?: string;
+    updated_at?: string;
     status: string;
     pasien: {
         id: number;
@@ -139,6 +141,52 @@ const timeOptions = [
     { label: 'Bulan Ini', value: 'bulan_ini' },
     { label: 'Kustom Tanggal', value: 'custom' }
 ];
+
+const sortOptions = [
+    { label: 'Waktu: Terbaru', value: 'waktu_desc' },
+    { label: 'Waktu: Terlama', value: 'waktu_asc' },
+    { label: 'Jadwal: Terbaru', value: 'jadwal_desc' },
+    { label: 'Jadwal: Terlama', value: 'jadwal_asc' },
+    { label: 'Pasien: A-Z', value: 'nama_asc' },
+    { label: 'Pasien: Z-A', value: 'nama_desc' },
+    { label: 'No. Kunjungan: A-Z', value: 'kunjungan_asc' },
+    { label: 'No. Kunjungan: Z-A', value: 'kunjungan_desc' },
+];
+
+const selectedSortAntrian = ref('jadwal_asc');
+const selectedSortTerlewat = ref('jadwal_desc');
+const selectedSortSelesai = ref('waktu_desc');
+
+const sortAntrianItems = (items: AntrianItem[] | undefined, sortKey: string): AntrianItem[] => {
+    const list = [...(items || [])];
+    list.sort((a, b) => {
+        switch (sortKey) {
+            case 'waktu_asc':
+                return new Date(a.updated_at || a.created_at || a.tanggal_kunjungan).getTime() - new Date(b.updated_at || b.created_at || b.tanggal_kunjungan).getTime();
+            case 'waktu_desc':
+                return new Date(b.updated_at || b.created_at || b.tanggal_kunjungan).getTime() - new Date(a.updated_at || a.created_at || a.tanggal_kunjungan).getTime();
+            case 'jadwal_asc':
+                return new Date(a.tanggal_kunjungan).getTime() - new Date(b.tanggal_kunjungan).getTime();
+            case 'jadwal_desc':
+                return new Date(b.tanggal_kunjungan).getTime() - new Date(a.tanggal_kunjungan).getTime();
+            case 'nama_asc':
+                return (a.pasien?.nama || '').localeCompare(b.pasien?.nama || '', 'id');
+            case 'nama_desc':
+                return (b.pasien?.nama || '').localeCompare(a.pasien?.nama || '', 'id');
+            case 'kunjungan_asc':
+                return (a.nomor_kunjungan || '').localeCompare(b.nomor_kunjungan || '', 'id');
+            case 'kunjungan_desc':
+                return (b.nomor_kunjungan || '').localeCompare(a.nomor_kunjungan || '', 'id');
+            default:
+                return 0;
+        }
+    });
+    return list;
+};
+
+const sortedAntrian = computed(() => sortAntrianItems(props.antrian, selectedSortAntrian.value));
+const sortedTerlewat = computed(() => sortAntrianItems(props.antrian_terlewat, selectedSortTerlewat.value));
+const sortedSelesai = computed(() => sortAntrianItems(props.antrian_selesai, selectedSortSelesai.value));
 
 const applyFilter = () => {
     let payload: any = { filter_waktu: selectedFilterWaktu.value };
@@ -640,8 +688,8 @@ const getStatusSeverity = (status: string) => {
                             <Tag :value="`${antrian.length} Pasien`" severity="success" class="!rounded-lg !px-3" />
                         </div>
 
-                        <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-2xl shadow-sm space-y-3">
-                            <div class="flex flex-wrap items-center gap-3">
+                        <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-4xl shadow-sm space-y-3">
+                            <div class="flex flex-wrap items-end gap-3">
                                 <Button
                                     v-if="canManageAntrian"
                                     label="Tambah Jadwal"
@@ -651,8 +699,8 @@ const getStatusSeverity = (status: string) => {
                                     @click="openCreateDialog"
                                 />
                                 
-                                <div class="flex items-center gap-2 flex-1 min-w-[200px]">
-                                    <div class="flex flex-col gap-1.5 flex-1 max-w-[250px]">
+                                <div class="flex flex-wrap items-end gap-2 flex-1 min-w-[200px]">
+                                    <div class="flex flex-col gap-1.5 flex-1 min-w-[160px] max-w-[250px]">
                                         <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Filter Waktu</span>
                                         <div class="flex gap-2">
                                             <Select
@@ -695,7 +743,7 @@ const getStatusSeverity = (status: string) => {
                                             class="!border-gray-200 !rounded-xl !text-xs w-full shadow-sm"
                                         />
                                     </div>
-                                    <div class="flex flex-col gap-1.5 w-40">
+                                    <div class="flex flex-col gap-1.5 w-36">
                                         <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Tipe Pasien</span>
                                         <Select
                                             v-model="filterTipePasien"
@@ -703,11 +751,23 @@ const getStatusSeverity = (status: string) => {
                                                 {label:'Semua', value:''},
                                                 {label:'Mahasiswa', value:'mahasiswa'},
                                                 {label:'Dosen', value:'dosen'},
-                                                {label:'Tendik', value:'tendik'}
+                                                {label:'Tendik', value:'tendik'},
+                                                {label:'Umum', value:'umum'}
                                             ]"
                                             optionLabel="label"
                                             optionValue="value"
                                             placeholder="Semua"
+                                            class="!border-gray-200 !rounded-xl !text-xs w-full shadow-sm"
+                                        />
+                                    </div>
+                                    <div class="flex flex-col gap-1.5 w-44">
+                                        <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Urutan Antrian</span>
+                                        <Select
+                                            v-model="selectedSortAntrian"
+                                            :options="sortOptions"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            placeholder="Urutkan"
                                             class="!border-gray-200 !rounded-xl !text-xs w-full shadow-sm"
                                         />
                                     </div>
@@ -716,8 +776,8 @@ const getStatusSeverity = (status: string) => {
                         </div>
                     </div>
                     <DataTable
-                        :value="antrian"
-                        :paginator="antrian.length > 10"
+                        :value="sortedAntrian"
+                        :paginator="sortedAntrian.length > 10"
                         :rows="10"
                         dataKey="id"
                         responsiveLayout="scroll"
@@ -865,6 +925,26 @@ const getStatusSeverity = (status: string) => {
                                             />
                                         </InputGroup>
                                     </div>
+                                    <div class="flex flex-col gap-1.5">
+                                        <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Urutan Antrian</span>
+                                        <InputGroup class="!shadow-sm !rounded-xl overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-orange-500/20 transition-all">
+                                            <InputGroupAddon class="!bg-white !border-0 !px-3">
+                                                <i class="pi pi-sort-alt text-orange-500 text-[10px]"></i>
+                                            </InputGroupAddon>
+                                            <Select
+                                                v-model="selectedSortTerlewat"
+                                                :options="sortOptions"
+                                                optionLabel="label"
+                                                optionValue="value"
+                                                placeholder="Urutkan"
+                                                class="!border-0 !text-xs !py-0 focus:!ring-0 flex-1"
+                                                :pt="{
+                                                    root: { class: '!border-0 !shadow-none' },
+                                                    label: { class: '!py-2 !px-0 !text-xs' }
+                                                }"
+                                            />
+                                        </InputGroup>
+                                    </div>
                                 </div>
 
                                 <div class="flex items-center gap-2 pt-1">
@@ -889,8 +969,8 @@ const getStatusSeverity = (status: string) => {
                         </div>
 
                         <DataTable
-                            :value="antrian_terlewat"
-                            :paginator="antrian_terlewat && antrian_terlewat.length > 10"
+                            :value="sortedTerlewat"
+                            :paginator="sortedTerlewat.length > 10"
                             :rows="10"
                             dataKey="id"
                             responsiveLayout="scroll"
@@ -1002,7 +1082,7 @@ const getStatusSeverity = (status: string) => {
                             </h3>
                             <p class="text-xs text-gray-500 mb-4">Pasien di daftar ini sudah selesai diperiksa dokter dan membutuhkan pengisian Asuhan Keperawatan (Askep).</p>
                             
-                            <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-xl shadow-sm space-y-3">
+                            <div class="bg-gray-50/50 p-4 rounded-xl border border-gray-100 w-full max-w-2xl shadow-sm space-y-3">
                                 <div class="flex flex-col gap-1.5">
                                     <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Cari Nama / Nomor Rekam Medis</span>
                                     <InputGroup class="!shadow-sm !rounded-xl overflow-hidden border border-gray-200 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all">
@@ -1018,7 +1098,7 @@ const getStatusSeverity = (status: string) => {
                                     </InputGroup>
                                 </div>
 
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div class="flex flex-col gap-1.5">
                                         <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Jenis Layanan</span>
                                         <Select
@@ -1049,6 +1129,17 @@ const getStatusSeverity = (status: string) => {
                                             @change="doFilterSelesai"
                                         />
                                     </div>
+                                    <div class="flex flex-col gap-1.5">
+                                        <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest ml-1">Urutan Data</span>
+                                        <Select
+                                            v-model="selectedSortSelesai"
+                                            :options="sortOptions"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            placeholder="Urutkan"
+                                            class="!border-gray-200 !rounded-xl !text-xs w-full shadow-sm"
+                                        />
+                                    </div>
                                 </div>
 
                                 <div class="flex items-center gap-2 pt-1">
@@ -1072,8 +1163,8 @@ const getStatusSeverity = (status: string) => {
                             </div>
                         </div>
                         <DataTable
-                            :value="antrian_selesai"
-                            :paginator="antrian_selesai && antrian_selesai.length > 10"
+                            :value="sortedSelesai"
+                            :paginator="sortedSelesai.length > 10"
                             :rows="10"
                             dataKey="id"
                             responsiveLayout="scroll"

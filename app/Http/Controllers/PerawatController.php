@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Anamnesis;
 use App\Models\RekamMedis;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Mail;
@@ -142,7 +144,12 @@ class PerawatController extends Controller
             ]);
         }
 
-        $rekamMedis->load(['pasien', 'anamnesis', 'anamnesis.perawat']);
+        $rekamMedis->load(['pasien', 'anamnesis', 'anamnesis.perawat', 'dokter']);
+
+        $dokters = User::where('role', 'dokter')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'specialization', 'nip']);
 
         // Riwayat 5 skrining terakhir milik pasien ini (selain rekam medis yang sedang diinput)
         $riwayatScreening = RekamMedis::with(['anamnesis', 'perawat'])
@@ -180,6 +187,7 @@ class PerawatController extends Controller
             'rekamMedis' => $rekamMedis,
             'riwayatScreening' => $riwayatScreening,
             'riwayatKunjungan' => $riwayatKunjungan,
+            'dokters' => $dokters,
         ]);
     }
 
@@ -217,6 +225,11 @@ class PerawatController extends Controller
             'hemoglobin' => 'nullable|numeric|min:0|max:30',
             'buta_warna' => 'nullable|string',
             'golongan_darah' => 'nullable|string',
+            'dokter_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', 'dokter')->where('is_active', true)),
+            ],
         ], [
             'tekanan_darah_sistolik.min' => 'Tekanan darah sistolik minimal 50 mmHg',
             'tekanan_darah_sistolik.max' => 'Tekanan darah sistolik maksimal 250 mmHg',
@@ -289,12 +302,19 @@ class PerawatController extends Controller
             }
 
             $actionType = $request->input('action_type', 'lanjut');
+            $shouldAssignDokter = $rm->jenis_layanan !== 'screening'
+                && array_key_exists('dokter_id', $validated)
+                && !in_array($rm->status, [RekamMedis::STATUS_SEDANG_DIPERIKSA, RekamMedis::STATUS_SELESAI], true);
 
             if ($actionType === 'draft') {
-                $rm->update([
+                $updateData = [
                     'status' => RekamMedis::STATUS_PROSES_ANAMNESIS,
                     'perawat_id' => auth()->id(),
-                ]);
+                ];
+                if ($shouldAssignDokter) {
+                    $updateData['dokter_id'] = $validated['dokter_id'] ?? null;
+                }
+                $rm->update($updateData);
             } else {
                 if ($rm->jenis_layanan === 'screening' && in_array($rm->status, [RekamMedis::STATUS_MENUNGGU_PERAWAT, RekamMedis::STATUS_PROSES_ANAMNESIS, RekamMedis::STATUS_SIAP_DOKTER])) {
                     $rm->update([
@@ -302,9 +322,17 @@ class PerawatController extends Controller
                         'perawat_id' => auth()->id(),
                     ]);
                 } elseif (in_array($rm->status, [RekamMedis::STATUS_MENUNGGU_PERAWAT, RekamMedis::STATUS_PROSES_ANAMNESIS])) {
-                    $rm->update([
+                    $updateData = [
                         'status' => RekamMedis::STATUS_SIAP_DOKTER,
                         'perawat_id' => auth()->id(),
+                    ];
+                    if ($shouldAssignDokter) {
+                        $updateData['dokter_id'] = $validated['dokter_id'] ?? null;
+                    }
+                    $rm->update($updateData);
+                } elseif ($shouldAssignDokter) {
+                    $rm->update([
+                        'dokter_id' => $validated['dokter_id'] ?? null,
                     ]);
                 }
             }

@@ -14,16 +14,28 @@ class DashboardController extends Controller
     {
         $today = now()->toDateString();
         $now = now();
+        $user = auth()->user();
+
+        $siapDokterQuery = RekamMedis::where('status', 'siap_dokter')
+            ->whereDate('tanggal_kunjungan', $today);
+        $sedangDiperiksaQuery = RekamMedis::where('status', 'sedang_diperiksa')
+            ->whereDate('tanggal_kunjungan', $today);
+
+        if ($user && $user->isDokter()) {
+            $scopeDokter = function ($q) use ($user) {
+                $q->where('dokter_id', $user->id)->orWhereNull('dokter_id');
+            };
+            $siapDokterQuery->where($scopeDokter);
+            $sedangDiperiksaQuery->where($scopeDokter);
+        }
         
         $stats = [
             'total_pasien' => Pasien::count(),
             'kunjungan_hari_ini' => RekamMedis::whereDate('tanggal_kunjungan', $today)->count(),
             'menunggu_perawat' => RekamMedis::where('status', 'menunggu_perawat')
                 ->whereDate('tanggal_kunjungan', $today)->count(),
-            'siap_dokter' => RekamMedis::where('status', 'siap_dokter')
-                ->whereDate('tanggal_kunjungan', $today)->count(),
-            'sedang_diperiksa' => RekamMedis::where('status', 'sedang_diperiksa')
-                ->whereDate('tanggal_kunjungan', $today)->count(),
+            'siap_dokter' => $siapDokterQuery->count(),
+            'sedang_diperiksa' => $sedangDiperiksaQuery->count(),
             'selesai_hari_ini' => RekamMedis::where('status', 'selesai')
                 ->whereDate('tanggal_kunjungan', $today)->count(),
         ];

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Button from 'primevue/button';
@@ -102,6 +102,13 @@ interface PemeriksaanItem {
     resep_obats?: ResepItem[];
 }
 
+interface DokterOption {
+    id: number;
+    name: string;
+    specialization?: string | null;
+    nip?: string | null;
+}
+
 interface RekamMedisItem {
     id: number;
     nomor_kunjungan: string;
@@ -109,6 +116,7 @@ interface RekamMedisItem {
     jenis_layanan: string;
     status: string;
     catatan?: string;
+    dokter_id?: number | null;
     pasien: Pasien;
     anamnesis?: Anamnesis;
     pemeriksaan?: PemeriksaanItem;
@@ -116,7 +124,9 @@ interface RekamMedisItem {
         name: string;
     };
     dokter?: {
+        id?: number;
         name: string;
+        specialization?: string | null;
     };
 }
 
@@ -124,6 +134,7 @@ interface Props {
     rekamMedis: RekamMedisItem;
     riwayatScreening?: RekamMedisItem[];
     riwayatKunjungan?: RekamMedisItem[];
+    dokters?: DokterOption[];
 }
 
 const props = defineProps<Props>();
@@ -168,7 +179,21 @@ const form = useForm({
     hemoglobin: props.rekamMedis.anamnesis?.hemoglobin ? Number(props.rekamMedis.anamnesis.hemoglobin) : null,
     buta_warna: props.rekamMedis.anamnesis?.buta_warna || null,
     golongan_darah: props.rekamMedis.pasien?.golongan_darah || null,
+    dokter_id: props.rekamMedis.dokter_id ?? null,
 });
+
+const dokterOptions = computed(() =>
+    (props.dokters || []).map((d) => ({
+        id: d.id,
+        name: d.name,
+        specialization: d.specialization || null,
+        label: d.specialization ? `${d.name} (${d.specialization})` : d.name,
+    }))
+);
+
+const canAssignDokter = computed(
+    () => !isScreening && !['sedang_diperiksa', 'selesai'].includes(props.rekamMedis.status)
+);
 
 const getAge = (birthDate: string) => {
     if (!birthDate) return 0;
@@ -781,30 +806,67 @@ const formatTindakLanjut = (val?: string) => {
                     </div>
 
                     <!-- ACTION BUTTONS FOOTER -->
-                    <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
-                        <Link
-                            :href="route('perawat.antrian')"
-                            class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs flex items-center gap-2"
+                    <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                        <!-- Penugasan Dokter Pemeriksa (Khusus Non-Screening Sebelum Diperiksa Dokter) -->
+                        <div
+                            v-if="canAssignDokter"
+                            class="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
                         >
-                            <i class="pi pi-arrow-left"></i>
-                            Batal / Kembali
-                        </Link>
-                        <div class="flex items-center gap-3">
-                            <Button
-                                label="Simpan Sebagai Draf"
-                                icon="pi pi-save"
-                                severity="secondary"
-                                outlined
-                                class="!rounded-xl !text-xs font-bold"
-                                @click="submitAnamnesis('draft')"
-                            />
-                            <Button
-                                :label="isScreening ? 'Simpan Data Screening' : (['sedang_diperiksa', 'selesai'].includes(rekamMedis.status) ? 'Simpan Askep' : 'Simpan & Lanjut ke Dokter')"
-                                icon="pi pi-check-circle"
-                                severity="success"
-                                class="!rounded-xl !text-xs font-bold shadow-sm hover:shadow-md transition-all"
-                                @click="submitAnamnesis('lanjut')"
-                            />
+                            <div class="space-y-0.5">
+                                <label class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                                    <i class="pi pi-user-plus text-emerald-600 text-xs"></i>
+                                    <span>Tugaskan ke Dokter Pemeriksa</span>
+                                </label>
+                                <p class="text-[11px] text-slate-500">
+                                    Pilih dokter tertentu agar pasien tampil di antrian akun dokter tersebut, atau kosongkan untuk semua dokter.
+                                </p>
+                            </div>
+                            <div class="w-full md:w-72 shrink-0">
+                                <Select
+                                    v-model="form.dokter_id"
+                                    :options="dokterOptions"
+                                    optionLabel="label"
+                                    optionValue="id"
+                                    placeholder="Semua Dokter (Antrian Umum)"
+                                    showClear
+                                    filter
+                                    filterPlaceholder="Cari nama dokter..."
+                                    emptyMessage="Belum ada akun dokter aktif"
+                                    class="w-full !rounded-xl !border-slate-300 !text-xs bg-white"
+                                />
+                                <small v-if="form.errors.dokter_id" class="text-rose-600 text-[11px] font-medium block mt-1">
+                                    {{ form.errors.dokter_id }}
+                                </small>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <Link
+                                :href="route('perawat.antrian')"
+                                class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition-all text-xs flex items-center gap-2"
+                            >
+                                <i class="pi pi-arrow-left"></i>
+                                Batal / Kembali
+                            </Link>
+                            <div class="flex items-center gap-3">
+                                <Button
+                                    label="Simpan Sebagai Draf"
+                                    icon="pi pi-save"
+                                    severity="secondary"
+                                    outlined
+                                    class="!rounded-xl !text-xs font-bold"
+                                    :loading="form.processing"
+                                    @click="submitAnamnesis('draft')"
+                                />
+                                <Button
+                                    :label="isScreening ? 'Simpan Data Screening' : (['sedang_diperiksa', 'selesai'].includes(rekamMedis.status) ? 'Simpan Askep' : 'Simpan & Lanjut ke Dokter')"
+                                    icon="pi pi-check-circle"
+                                    severity="success"
+                                    class="!rounded-xl !text-xs font-bold shadow-sm hover:shadow-md transition-all"
+                                    :loading="form.processing"
+                                    @click="submitAnamnesis('lanjut')"
+                                />
+                            </div>
                         </div>
                     </div>
                 </div>

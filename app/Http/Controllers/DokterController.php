@@ -8,6 +8,7 @@ use App\Models\RekamMedis;
 use App\Models\ResepObat;
 use App\Models\SuratDokter;
 use App\Models\Tindakan;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -17,7 +18,8 @@ class DokterController extends Controller
 {
     public function antrian(Request $request)
     {
-        $user = auth()->user();
+        /** @var User|null $user */
+        $user = $request->user();
 
         // 1. Ambil antrian aktif (Siap Dokter & Sedang Diperiksa) - KHUSUS HARI INI
         $queryAntrian = RekamMedis::with(['pasien', 'anamnesis', 'anamnesis.perawat', 'dokter:id,name,specialization'])
@@ -26,7 +28,7 @@ class DokterController extends Controller
             ->whereDate('tanggal_kunjungan', Carbon::today())
             ->where('jenis_layanan', '!=', 'screening');
 
-        if ($user && $user->isDokter()) {
+        if ($user instanceof User && $user->isDokter()) {
             $queryAntrian->where(function ($q) use ($user) {
                 $q->where('dokter_id', $user->id)
                     ->orWhereNull('dokter_id');
@@ -58,7 +60,7 @@ class DokterController extends Controller
             ->whereDate('tanggal_kunjungan', '<', today())
             ->where('jenis_layanan', '!=', 'screening');
 
-        if ($user && $user->isDokter()) {
+        if ($user instanceof User && $user->isDokter()) {
             $queryTerlewat->where(function ($q) use ($user) {
                 $q->where('dokter_id', $user->id)
                     ->orWhereNull('dokter_id');
@@ -133,17 +135,18 @@ class DokterController extends Controller
 
     }
 
-    public function pemeriksaanForm(RekamMedis $rekamMedis)
+    public function pemeriksaanForm(Request $request, RekamMedis $rekamMedis)
     {
-        $user = auth()->user();
-        if ($user && $user->isDokter() && $rekamMedis->dokter_id !== null && (int) $rekamMedis->dokter_id !== (int) $user->id) {
+        /** @var User|null $user */
+        $user = $request->user();
+        if ($user instanceof User && $user->isDokter() && $rekamMedis->dokter_id !== null && (int) $rekamMedis->dokter_id !== (int) $user->id) {
             return redirect()->route('dokter.antrian')
                 ->with('error', 'Pasien ini ditugaskan kepada dokter lain.');
         }
 
         if ($rekamMedis->getAttribute('status') === RekamMedis::STATUS_SIAP_DOKTER) {
             $update = ['status' => RekamMedis::STATUS_SEDANG_DIPERIKSA];
-            if ($rekamMedis->dokter_id === null && $user && $user->isDokter()) {
+            if ($rekamMedis->dokter_id === null && $user instanceof User && $user->isDokter()) {
                 $update['dokter_id'] = $user->id;
             }
             $rekamMedis->update($update);

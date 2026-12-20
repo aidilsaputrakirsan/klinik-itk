@@ -1,0 +1,21 @@
+# Dockerfile untuk server cadangan (Dokploy fakultas)
+# Tidak dipakai oleh VPS, jadi aman ditambahkan ke repo.
+# Versi PHP diatur lewat Build Arguments di Dokploy: PHP_VERSION=8.2 atau 8.4
+
+ARG PHP_VERSION=8.2
+
+# Tahap 1: build aset frontend (Vite), dilewati kalau tidak ada package.json
+FROM node:20-alpine AS assets
+WORKDIR /app
+COPY . .
+RUN if [ -f package.json ]; then (npm ci || npm install) && (npm run build || true); fi; mkdir -p public/build
+
+# Tahap 2: aplikasi Laravel (Nginx + PHP-FPM, port 8080)
+FROM serversideup/php:${PHP_VERSION}-fpm-nginx
+USER root
+RUN install-php-extensions gd intl bcmath exif
+USER www-data
+WORKDIR /var/www/html
+COPY --chown=www-data:www-data . .
+COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
+RUN composer install --no-dev --optimize-autoloader --no-interaction

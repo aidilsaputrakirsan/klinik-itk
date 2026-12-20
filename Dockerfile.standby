@@ -4,21 +4,26 @@
 
 ARG PHP_VERSION=8.2
 
-# Tahap 1: build aset frontend (Vite), dilewati kalau tidak ada package.json
-FROM node:20-alpine AS assets
-WORKDIR /app
-COPY . .
-RUN if [ -f package.json ]; then (npm ci || npm install) && (npm run build || true); fi; mkdir -p public/build
-
-# Tahap 2: aplikasi Laravel (Nginx + PHP-FPM, port 8080)
-FROM serversideup/php:${PHP_VERSION}-fpm-nginx
+# Tahap 1: aplikasi Laravel + composer install (vendor dibutuhkan juga oleh build frontend)
+FROM serversideup/php:${PHP_VERSION}-fpm-nginx AS app
 USER root
 RUN install-php-extensions gd intl bcmath exif
 USER www-data
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . .
-COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
 # .env dari Dokploy dihapus: pengaturan dibaca dari Environment container saat berjalan
 RUN rm -f .env \
  && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
  && composer install --no-dev --optimize-autoloader --no-interaction
+
+# Tahap 2: build aset frontend (Vite), dengan folder vendor sudah tersedia
+FROM node:20-alpine AS assets
+WORKDIR /app
+COPY --from=app /var/www/html /app
+RUN if [ -f package.json ]; then \
+      (npm ci || npm install) && (npm run build || npx vite build); \
+    fi; mkdir -p public/build
+
+# Tahap 3: image akhir (Nginx + PHP-FPM, port 8080)
+FROM app
+COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build

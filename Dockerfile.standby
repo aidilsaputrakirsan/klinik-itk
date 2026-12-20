@@ -18,4 +18,7 @@ USER www-data
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . .
 COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+# .env dari Dokploy dihapus: pengaturan dibaca dari Environment container saat berjalan
+RUN rm -f .env \
+ && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+ && composer install --no-dev --optimize-autoloader --no-interaction

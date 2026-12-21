@@ -3,27 +3,31 @@
 # Versi PHP diatur lewat Build Arguments di Dokploy: PHP_VERSION=8.2 atau 8.4
 
 ARG PHP_VERSION=8.2
+FROM node:20-bookworm-slim AS node
 
-# Tahap 1: aplikasi Laravel + composer install (vendor dibutuhkan juga oleh build frontend)
-FROM serversideup/php:${PHP_VERSION}-fpm-nginx AS app
+# Image aplikasi: Nginx + PHP-FPM (port 8080), Node disalin untuk build frontend
+FROM serversideup/php:${PHP_VERSION}-fpm-nginx
 USER root
 RUN install-php-extensions gd intl bcmath exif
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
 USER www-data
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . .
-# .env dari Dokploy dihapus: pengaturan dibaca dari Environment container saat berjalan
+
+# 1. Backend. .env dari Dokploy dihapus: pengaturan dibaca dari Environment container
 RUN rm -f .env \
  && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
  && composer install --no-dev --optimize-autoloader --no-interaction
 
-# Tahap 2: build aset frontend (Vite), dengan folder vendor sudah tersedia
-FROM node:20-alpine AS assets
-WORKDIR /app
-COPY --from=app /var/www/html /app
+# 2. Frontend (Vite). Dijalankan setelah composer, karena butuh vendor/ dan php artisan.
+#    Kalau build gagal, deploy ikut gagal supaya error-nya terlihat di log.
 RUN if [ -f package.json ]; then \
-      (npm ci || npm install) && (npm run build || npx vite build); \
-    fi; mkdir -p public/build
-
-# Tahap 3: image akhir (Nginx + PHP-FPM, port 8080)
-FROM app
-COPY --chown=www-data:www-data --from=assets /app/public/build ./public/build
+      (npm ci || npm install) \
+      && (npm run build || npx vite build) \
+      && test -f public/build/manifest.json \
+      && rm -rf node_modules; \
+    fi
